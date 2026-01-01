@@ -24,17 +24,13 @@ typedef struct spi_device_t{
 	void* txBuffer;
 	void* rxBuffer;
 	int bufferSize;
-	int bufferCount;
-	int doneItr;
-	int headItr;
-	int endItr;
 } spi_device;
 
 spi_device devices[SPI_DRIVER_COUNT] = {0};
 
 void close_spi_device(int driverNum);
 
-void open_spi_device(int driverNum,int sck,int sdi,int sdo,int cs,int bufferSize,int bufferCount){
+void open_spi_device(int driverNum,int sck,int sdi,int sdo,int cs,int bufferSize){
 	//clear device
 	memset(devices + driverNum,0,sizeof(spi_device));
 
@@ -55,13 +51,11 @@ void open_spi_device(int driverNum,int sck,int sdi,int sdo,int cs,int bufferSize
 	ESP_ERROR_CHECK(ret);
 
 	//allocate buffer memory
-	devices[driverNum].txBuffer = spi_bus_dma_memory_alloc(SPI_MODULE,bufferSize * bufferCount,0);
-	devices[driverNum].rxBuffer = spi_bus_dma_memory_alloc(SPI_MODULE,bufferSize * bufferCount,0);
+	devices[driverNum].txBuffer = spi_bus_dma_memory_alloc(SPI_MODULE,bufferSize,0);//buffer<bufferSize> + datalen<4>
+	devices[driverNum].rxBuffer = spi_bus_dma_memory_alloc(SPI_MODULE,bufferSize,0);
   assert(devices[driverNum].txBuffer && devices[driverNum].rxBuffer);
+	
 	devices[driverNum].bufferSize = bufferSize;
-	devices[driverNum].bufferCount = bufferCount;
-	devices[driverNum].headItr = 0;
-	devices[driverNum].endItr = 0;
 }
 
 void set_master_mode(int driverNum,int freq){
@@ -123,4 +117,30 @@ void close_spi_device(int driverNum){
 		//free slave 
 		ret = spi_slave_free(SPI_MODULE);
 	}
+}
+
+
+int spi_push_transfer_queue(int driverNum,void* sendData,int dataLen){
+	assert(devices[driverNum].bufferSize < dataLen);
+
+	//full check
+	int nextIndex = (devices[driverNum].bufferTail + 1) % devices[driverNum].bufferHead;
+	if(devices[driverNum].bufferHead == nextIndex && devices[driverNum].queueLen){
+		ESP_LOGD(TAG,"device[%d] Queue is full",driverNum);
+		return -1;
+	}
+
+	//copy data
+	int* txBuffer = devices[driverNum].txBuffer + devices[driverNum].bufferTail * (devices[driverNum].bufferSize + 4);
+	memcpy(txBuffer+1,sendData,dataLen);
+	
+	//if not busy
+	if(!devices[driverNum].queueLen){
+		//begin transfer
+	}
+
+	//set
+	txBuffer[0] = dataLen;
+	devices[driverNum].queueLen++;
+	devices[driverNum].bufferTail = nextIndex;
 }

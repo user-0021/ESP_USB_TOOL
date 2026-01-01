@@ -18,8 +18,9 @@ typedef enum{
  * @param [in] sdi sdi pin num
  * @param [in] sdo sdo pin num
  * @param [in] cs  cs pin num
+ * @param [in] bufferSize  transfer buffer size
  */
-void open_spi_device(int driverNum,int sck,int sdi,int sdo,int cs,int bufferSize,int bufferCount);
+void open_spi_device(int driverNum,int sck,int sdi,int sdo,int cs,int bufferSize);
 
 /**
  * @brief Set the master mode object
@@ -39,9 +40,16 @@ void set_slave_mode(int driverNum);
 /**
  * @brief Get the spi status object
  * 
- * @param [in] driverNum 
+ * @param [in] driverNum driver number  
  * @return spi_state 
  */
 spi_state get_spi_status(int driverNum);
 
-void spi_add_transfer_queue(void* sendData,int dataLen);
+/**
+ * @brief push transfer task queue
+ * 
+ * @param [in] driverNum driver number  
+ * @param [in] sendData send data buffer
+ * @param [in] dataLen  send data length
+ */
+int spi_push_transfer_queue(int driverNum,void* sendData,int dataLen);
